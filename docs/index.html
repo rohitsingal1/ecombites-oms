@@ -87,7 +87,18 @@
   const mb = (n) => (n / 1048576).toFixed(0) + " MB";
   const ver = (r) => r.tag_name.replace(/^v/, "");
   // Bullet lines of the release notes, before the "---" footer. Shown as text, never as HTML.
-  const notes = (body) => (body || "").split("\n---")[0].split("\n").filter((l) => /^\s*[-*] /.test(l)).map((l) => l.replace(/^\s*[-*] /, "").replace(/\*\*|`/g, ""));
+  const notes = (body) => {
+    const out = [];
+    for (const l of (body || "").split("\n---")[0].split("\n")) {
+      if (/^\s*[-*] /.test(l)) out.push(l.replace(/^\s*[-*] /, ""));
+      else if (/^\s{2,}\S/.test(l) && out.length) out[out.length - 1] += " " + l.trim();
+    }
+    return out.map((n) => n.replace(/\*\*|`/g, ""));
+  };
+  const rank = (name) => KINDS.findIndex(([re]) => re.test(name));
+  const sorted = (assets) => assets.filter((a) => rank(a.name) >= 0).sort((a, b) => rank(a.name) - rank(b.name));
+  // Release day from the notes ("Released 2026-12-07"), else the day it was put on GitHub.
+  const day = (r) => ((r.body || "").match(/Released (\d{4}-\d{2}-\d{2})/) || [])[1] || (r.published_at || "").slice(0, 10);
   const fail = () => {
     for (const id of ["latest-btns", "all"]) {
       const box = document.getElementById(id); box.textContent = "";
@@ -102,15 +113,15 @@
       const latest = list.find((r) => !r.prerelease) || list[0];
       document.getElementById("latest-ver").textContent = ver(latest);
       const btns = document.getElementById("latest-btns"); btns.textContent = "";
-      latest.assets.filter((a) => label(a.name) && !a.name.startsWith("SHA")).forEach((a, i) =>
+      sorted(latest.assets).filter((a) => !a.name.startsWith("SHA")).forEach((a, i) =>
         btns.append(el("a", { className: i ? "btn alt" : "btn", href: a.browser_download_url, title: a.name + " · " + mb(a.size) }, label(a.name))));
       const all = document.getElementById("all"); all.textContent = "";
       list.forEach((r, i) => {
         const d = el("details", { open: i === 0 });
-        d.append(el("summary", null, ver(r) + " · " + (r.published_at || "").slice(0, 10) + (r === latest ? " · latest" : "")));
+        d.append(el("summary", null, ver(r) + " · " + day(r) + (r === latest ? " · latest" : "")));
         const ul = el("ul"); notes(r.body).forEach((n) => ul.append(el("li", null, n))); if (ul.children.length) d.append(ul);
         const files = el("div", { className: "files" });
-        r.assets.forEach((a) => label(a.name) && files.append(el("a", { href: a.browser_download_url, title: a.name }, label(a.name) + (a.name.startsWith("SHA") ? "" : " · " + mb(a.size)))));
+        sorted(r.assets).forEach((a) => files.append(el("a", { href: a.browser_download_url, title: a.name }, label(a.name) + (a.name.startsWith("SHA") ? "" : " · " + mb(a.size)))));
         files.append(el("a", { href: r.html_url }, "Release page"));
         d.append(files); all.append(d);
       });

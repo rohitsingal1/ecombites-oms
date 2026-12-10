@@ -31,6 +31,9 @@ for f in "${files[@]}"; do (cd "$(dirname "$f")" && sha256sum "$(basename "$f")"
 # Notes: this version's section of CHANGELOG.md (from "## <v>" to the next "## ").
 awk -v v="$v" '$0 ~ "^## "v"( |$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > "$tmp/notes.md"
 [ -s "$tmp/notes.md" ] || { echo "CHANGELOG.md has no section for $v" >&2; exit 1; }
+# The download page reads the release day from "Released <date>" (CHANGELOG heading "## <v> (<date>)").
+date="$(grep -m1 -E "^## ${v//./\\.} \([0-9]{4}-[0-9]{2}-[0-9]{2}\)" CHANGELOG.md | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' || true)"
+[ -n "$date" ] && sed -i "1i Released $date." "$tmp/notes.md"
 cat >> "$tmp/notes.md" <<'EOF'
 
 ---
