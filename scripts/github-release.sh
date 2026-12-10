@@ -38,6 +38,10 @@ cat >> "$tmp/notes.md" <<'EOF'
 Already installed? Settings → Updates → **Update now**. Problems or ideas: [WhatsApp community](https://chat.whatsapp.com/JXnb4ZMEYtU5R2rZ6OZtVe).
 Check your download with `sha256sum -c SHA256SUMS.txt`.
 EOF
+# PRE_GITHUB=1 for versions built before the code was on GitHub (0.1.0–0.2.1).
+if [ -n "${PRE_GITHUB:-}" ]; then
+  echo "_Built before the code was published on GitHub: these are the original installers; the attached source is the first published code, not this version's exact source._" >> "$tmp/notes.md"
+fi
 
 echo "Publishing $tag with ${#files[@]} installers:"; printf '  %s\n' "${files[@]}"
 gh release create "$tag" "${files[@]}" "$tmp/SHA256SUMS.txt" \
