@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ecombites OMS (beta) — download</title>
+<meta name="description" content="Free order management for Indian sellers: orders, packing, stock and returns for every channel, on your own computer.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; img-src 'self' data:">
+<style>
+  :root { --bg:#f5f7fb; --panel:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#2563eb; --wa:#16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --panel:#111a2e; --ink:#e2e8f0; --muted:#94a3b8; --line:#1f2a44; --accent:#60a5fa; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+  header { display:flex; align-items:center; gap:.7rem; }
+  .logo { width:2.4rem; height:2.4rem; border-radius:10px; background:linear-gradient(135deg,#3b82f6,#14b8a6); color:#fff; display:grid; place-items:center; font-weight:800; font-size:1.2rem; }
+  h1 { margin:0; font-size:1.6rem; } h1 b { color:var(--accent); }
+  .beta { font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; background:#f59e0b; color:#1f2937; padding:.15rem .45rem; border-radius:6px; }
+  .lead { color:var(--muted); margin:.6rem 0 1.4rem; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1.2rem 1.4rem; margin:1rem 0; }
+  .card h2 { margin:0 0 .6rem; font-size:1.15rem; }
+  .btns { display:flex; flex-wrap:wrap; gap:.6rem; }
+  a.btn { display:inline-block; padding:.6rem 1rem; border-radius:10px; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+  a.btn.alt { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  a.btn.wa { background:var(--wa); }
+  a { color:var(--accent); }
+  .muted { color:var(--muted); font-size:.9rem; }
+  ul { padding-left:1.2rem; margin:.4rem 0; }
+  details { border-top:1px solid var(--line); padding:.7rem 0; }
+  details:first-of-type { border-top:0; }
+  summary { cursor:pointer; font-weight:600; }
+  .files { display:flex; flex-wrap:wrap; gap:.4rem .9rem; margin-top:.4rem; font-size:.9rem; }
+  footer { color:var(--muted); font-size:.85rem; text-align:center; margin-top:2rem; }
+  code { background:color-mix(in srgb, var(--muted) 15%, transparent); padding:.05rem .3rem; border-radius:4px; }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="logo">e</span><h1><b>ecombites</b> OMS</h1><span class="beta">beta</span></header>
+  <p class="lead">Free order management for Indian sellers: orders from every channel, picklists, scan-checked packing, stock, returns, fee checks and claims. Your data stays on your computer, encrypted, and you use your own API keys on every channel.</p>
+
+  <section class="card" id="latest">
+    <h2>Download <span id="latest-ver"></span></h2>
+    <div class="btns" id="latest-btns"><span class="muted">Loading the latest version…</span></div>
+    <p class="muted" style="margin-top:.8rem">Windows 10/11 and Linux. Windows may warn (SmartScreen): <em>More info</em> → <em>Run anyway</em>. Already installed? Settings → Updates → <strong>Update now</strong>.</p>
+  </section>
+
+  <section class="card">
+    <h2>Beta</h2>
+    <p style="margin:0">It works, but it is still being tested. Keep a backup (Setup → Backup &amp; restore) and tell us what breaks or what you need.</p>
+    <div class="btns" style="margin-top:.8rem">
+      <a class="btn wa" href="https://chat.whatsapp.com/JXnb4ZMEYtU5R2rZ6OZtVe" rel="noopener">Join the seller community on WhatsApp</a>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>All versions</h2>
+    <div id="all"><span class="muted">Loading…</span></div>
+    <p class="muted">Check a download: <code>sha256sum -c SHA256SUMS.txt</code> (file in each version).</p>
+  </section>
+
+  <section class="card">
+    <h2>Build it yourself</h2>
+    <p style="margin:0">With Docker or directly on your system: see the <a href="https://github.com/rohitsingal1/ecombites-oms#build-it-yourself">instructions on GitHub</a>. What changed in each version: <a href="https://github.com/rohitsingal1/ecombites-oms/blob/main/CHANGELOG.md">changelog</a>.</p>
+  </section>
+
+  <footer>
+    Free, created by Rohit Singal · <a href="https://exportnook.com" rel="noopener">ExportNook</a> ·
+    <a href="https://apps.ecombites.com/" rel="noopener">apps.ecombites.com</a> ·
+    <a href="https://github.com/rohitsingal1/ecombites-oms" rel="noopener">GitHub</a> ·
+    <a href="mailto:exportnook@gmail.com">exportnook@gmail.com</a>
+  </footer>
+</main>
+<script>
+(function () {
+  const REPO = "rohitsingal1/ecombites-oms";
+  const RELEASES = "https://github.com/" + REPO + "/releases";
+  const KINDS = [
+    [/_x64-setup\.exe$/, "Windows (setup .exe)"],
+    [/_amd64\.deb$/, "Linux .deb (Ubuntu/Debian)"],
+    [/\.x86_64\.rpm$/, "Linux .rpm (Fedora/openSUSE)"],
+    [/_amd64\.AppImage$/, "Linux AppImage (any)"],
+    [/^SHA256SUMS\.txt$/, "SHA256SUMS.txt"],
+  ];
+  const el = (tag, attrs, text) => { const e = document.createElement(tag); Object.assign(e, attrs || {}); if (text != null) e.textContent = text; return e; };
+  const label = (name) => { for (const [re, l] of KINDS) if (re.test(name)) return l; return null; };
+  const mb = (n) => (n / 1048576).toFixed(0) + " MB";
+  const ver = (r) => r.tag_name.replace(/^v/, "");
+  // Bullet lines of the release notes, before the "---" footer. Shown as text, never as HTML.
+  const notes = (body) => (body || "").split("\n---")[0].split("\n").filter((l) => /^\s*[-*] /.test(l)).map((l) => l.replace(/^\s*[-*] /, "").replace(/\*\*|`/g, ""));
+  const fail = () => {
+    for (const id of ["latest-btns", "all"]) {
+      const box = document.getElementById(id); box.textContent = "";
+      box.append(el("a", { className: "btn", href: RELEASES }, "Open the downloads on GitHub"));
+    }
+  };
+  fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=100")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((list) => {
+      list = list.filter((r) => !r.draft);
+      if (!list.length) return fail();
+      const latest = list.find((r) => !r.prerelease) || list[0];
+      document.getElementById("latest-ver").textContent = ver(latest);
+      const btns = document.getElementById("latest-btns"); btns.textContent = "";
+      latest.assets.filter((a) => label(a.name) && !a.name.startsWith("SHA")).forEach((a, i) =>
+        btns.append(el("a", { className: i ? "btn alt" : "btn", href: a.browser_download_url, title: a.name + " · " + mb(a.size) }, label(a.name))));
+      const all = document.getElementById("all"); all.textContent = "";
+      list.forEach((r, i) => {
+        const d = el("details", { open: i === 0 });
+        d.append(el("summary", null, ver(r) + " · " + (r.published_at || "").slice(0, 10) + (r === latest ? " · latest" : "")));
+        const ul = el("ul"); notes(r.body).forEach((n) => ul.append(el("li", null, n))); if (ul.children.length) d.append(ul);
+        const files = el("div", { className: "files" });
+        r.assets.forEach((a) => label(a.name) && files.append(el("a", { href: a.browser_download_url, title: a.name }, label(a.name) + (a.name.startsWith("SHA") ? "" : " · " + mb(a.size)))));
+        files.append(el("a", { href: r.html_url }, "Release page"));
+        d.append(files); all.append(d);
+      });
+    })
+    .catch(fail);
+})();
+</script>
+</body>
+</html>

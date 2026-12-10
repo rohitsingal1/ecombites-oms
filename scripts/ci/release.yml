@@ -1,0 +1,67 @@
+# TEMPLATE: copy to .github/workflows/release.yml when the macOS build is added (needs a gh login
+# with the "workflow" scope: gh auth refresh -s workflow).
+# NOT USED YET (kept for the macOS build, see MAINTAINING.md → "macOS (later)").
+# Windows and Linux releases are built with Docker (./dev.sh just package ...) and signed with the
+# owner's updater key. This workflow builds UNSIGNED test installers into a draft release and runs
+# only when started by hand from the Actions tab. Before using it for macOS, bundle cloudflared
+# for macOS (the build fails without desktop/src-tauri/binaries/ecombites-tunnel-*-apple-darwin).
+name: release (manual, macOS later)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: ""
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux dependencies
+        if: startsWith(matrix.platform, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ startsWith(matrix.platform, 'macos') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/ui/package-lock.json
+
+      - name: Test crates
+        run: cargo test --workspace --exclude ecombites-oms-desktop
+
+      - name: Install UI dependencies
+        run: npm --prefix desktop/ui ci
+
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
+          releaseName: "ecombites OMS ${{ github.ref_type == 'tag' && github.ref_name || format('dev build {0}', github.run_number) }} (unsigned)"
+          releaseBody: "Unsigned test build. Windows: SmartScreen → More info → Run anyway. macOS: right-click → Open."
+          releaseDraft: true
+          prerelease: true
+          args: ${{ matrix.args }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

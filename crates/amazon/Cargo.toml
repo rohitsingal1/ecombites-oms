@@ -1,0 +1,22 @@
+[package]
+name = "ecombites-oms-amazon"
+description = "Amazon SP-API connector: LWA tokens, rate limits, API calls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+tracing.workspace = true
+getrandom.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

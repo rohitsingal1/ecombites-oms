@@ -1,0 +1,26 @@
+/target
+/dist
+/dev-data
+/backup/
+node_modules/
+.DS_Store
+*.ecomoms
+desktop/ui/dist/
+desktop/src-tauri/gen/
+*.log
+# never commit real seller data or credentials
+.env
+*.vault
+# pre-built OpenSSL for the Windows cross-build (downloaded and checked by scripts/package.sh)
+/vendor/openssl-win/
+desktop/src-tauri/tauri.windows-cross.conf.json
+desktop/src-tauri/tauri.build.conf.json
+# updater signing keys never belong in the repo
+*.key
+/.no-updater-key/
+/vendor/cloudflared/
+desktop/src-tauri/binaries/
+# competitor notes never go in any repo (CLAUDE.md "No competitor data"); kept in ~/projects/ecombites-private/
+docs/research/
+research/
+*competitor*

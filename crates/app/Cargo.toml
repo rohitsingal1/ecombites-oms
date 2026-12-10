@@ -1,0 +1,26 @@
+[package]
+name = "ecombites-oms-app"
+description = "Application services used by the desktop shell (testable without a window)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ecombites-oms-core.workspace = true
+ecombites-oms-vault.workspace = true
+ecombites-oms-amazon.workspace = true
+ecombites-oms-channels.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+chrono.workspace = true
+qrcode.workspace = true
+
+[dev-dependencies]
+wiremock.workspace = true
+tracing-subscriber.workspace = true

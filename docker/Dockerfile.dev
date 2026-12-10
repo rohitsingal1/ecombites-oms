@@ -1,0 +1,87 @@
+# Development + Linux packaging image for ecombites OMS.
+# Contains: Rust (stable), Node 22, Tauri v2 Linux deps, AppImage/deb/rpm tooling,
+# and the extras needed to cross-compile the Windows NSIS installer (cargo-xwin, nsis, lld, llvm).
+#
+# Build:  docker compose build dev
+# Use:    docker compose run --rm dev bash
+# Tauri's NSIS installer template includes Win\RestartManager.nsh, which bookworm's nsis 3.08
+# lacks. Take only that include file from Debian trixie's signed nsis-common package; the
+# image itself stays on bookworm so Linux packages keep running on older distributions.
+FROM debian:trixie-slim AS nsis-includes
+RUN apt-get update && apt-get install -y --no-install-recommends nsis-common \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM rust:1-bookworm
+
+ARG USER_ID=1000
+ARG GROUP_ID=1000
+ARG NODE_VERSION=22
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Tauri v2 Linux prerequisites (per v2.tauri.app/start/prerequisites) + packaging tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libwebkit2gtk-4.1-dev \
+      build-essential \
+      curl \
+      wget \
+      file \
+      libxdo-dev \
+      libssl-dev \
+      libayatana-appindicator3-dev \
+      librsvg2-dev \
+      pkg-config \
+      xdg-utils \
+      rpm \
+      # Windows cross-compile (NSIS installer)
+      nsis \
+      lld \
+      llvm \
+      clang \
+      # misc
+      git \
+      unzip \
+      ca-certificates \
+      sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=nsis-includes /usr/share/nsis/Include/Win/RestartManager.nsh /usr/share/nsis/Include/Win/RestartManager.nsh
+
+# Node.js (for the Svelte/Vite UI)
+RUN curl -fsSL https://deb.nodesource.com/setup_${NODE_VERSION}.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Rust components, Windows target, and CLI tools
+RUN rustup component add rustfmt clippy \
+    && rustup target add x86_64-pc-windows-msvc \
+    && cargo install --locked tauri-cli --version "^2" \
+    && cargo install --locked cargo-xwin \
+    && cargo install --locked just \
+    && rm -rf /usr/local/cargo/registry
+
+# Non-root user matching the host user so files created in the bind mount are yours
+RUN groupadd -g ${GROUP_ID} dev 2>/dev/null || true \
+    && useradd -m -u ${USER_ID} -g ${GROUP_ID} -s /bin/bash dev \
+    && echo "dev ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/dev \
+    && chown -R dev /usr/local/cargo /usr/local/rustup
+
+# Mount points for the compose volumes must exist and belong to `dev`; otherwise Docker creates
+# them as root and cargo / the Tauri bundler get "Permission denied".
+RUN mkdir -p /usr/local/cargo/registry /usr/local/cargo/git /home/dev/.cache/cargo-xwin /home/dev/.cache/tauri \
+      /workspace/target /workspace/desktop/ui/node_modules \
+    && chown -R dev:dev /usr/local/cargo /home/dev /workspace
+
+# Match rust-toolchain.toml ("stable") now, so containers don't download it on every run.
+RUN rustup toolchain install stable --profile minimal -c rustfmt -c clippy \
+    && rustup default stable \
+    && chown -R dev /usr/local/rustup /usr/local/cargo
+
+# AppImage tooling (linuxdeploy) needs FUSE; inside containers use extract-and-run instead
+ENV APPIMAGE_EXTRACT_AND_RUN=1 \
+    CARGO_TARGET_DIR=/workspace/target \
+    XWIN_CACHE_DIR=/home/dev/.cache/cargo-xwin
+
+USER dev
+WORKDIR /workspace
+CMD ["bash"]

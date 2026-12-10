@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/vault",
+    "crates/amazon",
+    "crates/channels",
+    "crates/app",
+    "crates/web",
+    "desktop/src-tauri",
+]
+
+[workspace.package]
+version = "0.2.2"
+edition = "2021"
+rust-version = "1.82"
+publish = false
+
+[workspace.dependencies]
+ecombites-oms-core = { path = "crates/core" }
+ecombites-oms-vault = { path = "crates/vault" }
+ecombites-oms-amazon = { path = "crates/amazon" }
+ecombites-oms-channels = { path = "crates/channels" }
+ecombites-oms-app = { path = "crates/app" }
+ecombites-oms-web = { path = "crates/web" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "process", "io-util"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "json"] }
+tower = { version = "0.5", features = ["util"] }
+proptest = "1"
+rusqlite = { version = "0.37", features = ["bundled-sqlcipher-vendored-openssl"] }
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+hkdf = "0.12"
+sha2 = "0.10"
+hmac = "0.12"
+sha1 = "0.10"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+getrandom = "0.2"
+zeroize = { version = "1", features = ["derive"] }
+secrecy = "0.10"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4", "v7"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+keyring = "4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+wiremock = "0.6"

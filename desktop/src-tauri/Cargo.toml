@@ -1,0 +1,34 @@
+[package]
+name = "ecombites-oms-desktop"
+description = "ecombites OMS desktop app"
+version.workspace = true
+edition.workspace = true
+# Tauri 2.11 pulls webkit2gtk 3.1, which needs Rust 1.92.
+rust-version = "1.92"
+publish.workspace = true
+
+[lib]
+name = "ecombites_oms_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ecombites-oms-app.workspace = true
+ecombites-oms-core.workspace = true
+ecombites-oms-amazon.workspace = true
+ecombites-oms-web.workspace = true
+tokio.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+# Native file pickers, used only from Rust (the UI has no dialog or file-system permission).
+tauri-plugin-dialog = "2"
+
+# In-app updates (seller presses "Update now"); signed with the owner's updater key.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

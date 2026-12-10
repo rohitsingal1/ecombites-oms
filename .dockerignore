@@ -1,0 +1,6 @@
+target
+dist
+dev-data
+**/node_modules
+.git
+*.key
