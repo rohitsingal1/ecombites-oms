@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { appInfo, COMMUNITY_URL, inWeb, lock, LOGGED_OUT, onCloseRequested, openHelp, quitApp, SITE_URL, status, webMe, type AppInfo, type Status } from "./lib/ipc";
+  import { appInfo, COMMUNITY_URL, hideWindow, inWeb, lock, LOGGED_OUT, onCloseRequested, openHelp, quitApp, SITE_URL, status, webMe, type AppInfo, type Status } from "./lib/ipc";
   import { dispatchKey, pushKeys } from "./lib/keys";
   import SetPassword from "./screens/SetPassword.svelte";
   import Unlock from "./screens/Unlock.svelte";
@@ -12,6 +12,11 @@
   let st = $state<Status | null>(null);
   let error = $state("");
   let quitting = $state(false);
+  // Closing hides the window to the tray and sync keeps running (desktop, unlocked).
+  // After the seller chose "Hide" once, the close button hides without asking.
+  const HIDE_KEY = "ecombites.closeHides";
+  let noTray = $state(false);
+  const canHide = $derived(!inWeb && !!st?.unlocked && !noTray);
   let restoring = $state(false);
 
   // In a browser (Access from anywhere): logged in or not, and why the login ended.
@@ -48,7 +53,7 @@
     status().then((s) => (st = s)).catch((e) => (error = String(e)));
     // The window's close button asks the same question as Esc at the root screen.
     let unlisten: (() => void) | undefined;
-    onCloseRequested(() => (quitting = true)).then((u) => (unlisten = u));
+    onCloseRequested(() => void onClose()).then((u) => (unlisten = u));
     return () => unlisten?.();
   });
 
@@ -58,6 +63,7 @@
     return pushKeys((e) => {
       const k = e.key.toLowerCase();
       if (k === "enter" || k === "y") void doQuit();
+      else if (k === "h" && canHide) void doHide();
       else if (k === "escape" || k === "n") quitting = false;
       return true;
     });
@@ -73,6 +79,18 @@
     await lock();
     if (inWeb) return webLoggedOut("You have logged out.");
     st = await status();
+  }
+
+  async function onClose() {
+    if (canHide && localStorage.getItem(HIDE_KEY) === "yes" && (await hideWindow())) return;
+    quitting = true;
+  }
+
+  async function doHide() {
+    if (await hideWindow()) {
+      localStorage.setItem(HIDE_KEY, "yes");
+      quitting = false;
+    } else noTray = true; // no tray on this desktop: hiding would lose the window
   }
 
   async function doQuit() {
@@ -128,9 +146,15 @@
   <div class="scrim">
     <div class="dialog" role="alertdialog" aria-label={inWeb ? "Log out?" : "Quit ecombites OMS?"}>
       <h2>{inWeb ? "Log out?" : "Quit ecombites OMS?"}</h2>
-      <p class="muted">{inWeb ? "The app keeps running on your main computer." : "The app will lock. You'll need your app password next time."}</p>
+      {#if canHide}
+        <p class="muted">Hide it instead to keep syncing orders and stock in the background. Open it again from the ecombites icon near the clock, or by starting the app again.</p>
+      {:else}
+        <p class="muted">{inWeb ? "The app keeps running on your main computer." : "The app will lock and stop syncing. You'll need your app password next time."}</p>
+      {/if}
+      {#if noTray}<p class="muted">This desktop has no tray icon area, so the app can't keep running hidden.</p>{/if}
       <div class="row">
-        <button class="active" onclick={() => doQuit()}><kbd>Y</kbd> {inWeb ? "Log out" : "Quit"}</button>
+        {#if canHide}<button class="active" onclick={() => doHide()}><kbd>H</kbd> Hide, keep syncing</button>{/if}
+        <button class:active={!canHide} onclick={() => doQuit()}><kbd>Y</kbd> {inWeb ? "Log out" : "Quit"}</button>
         <button onclick={() => (quitting = false)}><kbd>N</kbd> Stay</button>
       </div>
     </div>
@@ -155,5 +179,5 @@
   .scrim { position: fixed; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); z-index: 50; }
   .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem 1.6rem; min-width: 20rem; box-shadow: var(--shadow-lg); }
   .dialog h2 { margin: 0 0 0.3rem; font-size: 1.2rem; }
-  .row { display: flex; gap: 0.6rem; margin-top: 1rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
 </style>

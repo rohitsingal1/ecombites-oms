@@ -11,7 +11,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use ecombites_oms_app::{App, AppError};
+use ecombites_oms_app::{unix_now, App, AppError};
+use ecombites_oms_core::autosync::AutoSettings;
 use ecombites_oms_core::catalog::ListingState;
 use ecombites_oms_core::channels;
 use ecombites_oms_core::credentials::CredentialKind;
@@ -56,6 +57,9 @@ pub const DESKTOP_ONLY: &[&str] = &[
     "install_update",
     "web_access",
     "set_web_access",
+    "autostart",
+    "set_autostart",
+    "hide_window",
 ];
 
 fn parse<T: DeserializeOwned>(args: Value) -> Result<T, AppError> {
@@ -318,6 +322,11 @@ pub fn all() -> Commands {
         .sync_account(&profile_id)
         .await);
     call!(m, "sync_states", |a| a.sync_states());
+    call!(m, "auto_sync_status", |a| a.auto_sync_status(unix_now()));
+    call!(m, "set_auto_sync", |a, settings: AutoSettings| a
+        .set_auto_sync(settings, unix_now()));
+    call!(m, "pause_auto_sync", |a, paused: bool| a
+        .pause_auto_sync(paused, unix_now()));
     call!(m, "update_settings", |a| a.update_settings());
     call!(m, "set_update_check", |a, on: bool| a.set_update_check(on));
 

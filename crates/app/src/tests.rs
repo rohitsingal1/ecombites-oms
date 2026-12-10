@@ -821,6 +821,184 @@ async fn woocommerce_sync_reads_orders_and_sends_stock() {
     assert_eq!(app.orders(&OrderFilter::default()).unwrap().len(), 1);
 }
 
+/// A WooCommerce account with keys, one product with 5 counted, against `server`.
+async fn woo_shop(server: &MockServer) -> (App, String, String, String) {
+    use ecombites_oms_core::forms::{ProductForm, StockCountForm};
+    let (app, _) = app_with_vault(SpApiClient::new());
+    let app = app
+        .with_channel_clients(ecombites_oms_channels::Clients::new().with_test_base(&server.uri()));
+    app.create(secret("password-1")).unwrap();
+    app.add_warehouse("Main", "29", "560001").unwrap();
+    let wh = app.catalog().unwrap().warehouses[0].id.clone();
+    let mut input = ProfileInput {
+        sync_inventory: true,
+        ..ProfileInput::new("My website", "woocommerce", Fulfilment::Seller)
+    };
+    input
+        .settings
+        .insert("site_url".into(), "https://shop.example.test".into());
+    let site = app.save_profile(None, &input).unwrap();
+    app.set_credential(&site.id, CredentialKind::WooConsumerKey, secret("ck_dummy"))
+        .await
+        .unwrap();
+    app.set_credential(
+        &site.id,
+        CredentialKind::WooConsumerSecret,
+        secret("cs_dummy"),
+    )
+    .await
+    .unwrap();
+    let p = app
+        .save_product(
+            None,
+            &ProductForm {
+                sku: "KURTA-L".into(),
+                title: "Kurta".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    app.count_stock(&StockCountForm {
+        product_id: p.id.clone(),
+        warehouse_id: wh.clone(),
+        counted: "5".into(),
+        date: "01-12-2026".into(),
+        note: "".into(),
+    })
+    .unwrap();
+    (app, site.id, p.id, wh)
+}
+
+#[tokio::test]
+async fn automatic_sync_runs_on_its_own_and_sends_stock_changes_quickly() {
+    use ecombites_oms_core::autosync::{AutoSettings, Every};
+    use ecombites_oms_core::forms::StockCountForm;
+    use wiremock::matchers::body_json;
+
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/wp-json/wc/v3/orders"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([{
+            "id": 101, "number": "101", "status": "processing",
+            "date_created": "2026-12-05T10:00:00", "date_modified_gmt": "2026-12-05T10:05:00",
+            "shipping_total": "0.00", "payment_method": "cod",
+            "billing": {"first_name": "Test", "last_name": "Buyer", "city": "Pune", "state": "MH", "postcode": "411001", "country": "IN"},
+            "line_items": [{"id": 1010, "name": "Kurta", "product_id": 7, "quantity": 2, "sku": "KURTA-L", "total": "1000.00", "total_tax": "50.00"}]
+        }])))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/wp-json/wc/v3/products"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!([
+            {"id": 7, "sku": "KURTA-L", "parent_id": 0, "type": "simple"}
+        ])))
+        .mount(&server)
+        .await;
+    for qty in [3, 6] {
+        Mock::given(method("PUT"))
+            .and(path("/wp-json/wc/v3/products/7"))
+            .and(body_json(
+                serde_json::json!({"manage_stock": true, "stock_quantity": qty}),
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({"id": 7})))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let (app, site, product, wh) = woo_shop(&server).await;
+
+    // First tick: the new account syncs straight away (orders in, 5 − 2 = 3 sent).
+    let t = 1_000_000;
+    assert_eq!(app.auto_sync_tick(t).await, 1);
+    assert_eq!(app.orders(&Default::default()).unwrap().len(), 1);
+    let st = app.auto_sync_status(t).unwrap();
+    assert_eq!(
+        (st.accounts, st.problem.clone(), st.last_ok_ago_secs),
+        (1, None, Some(0))
+    );
+    // An order came in, so Auto checks again in 2 minutes.
+    assert_eq!(st.next_in_secs, Some(120));
+    assert_eq!(app.auto_sync_tick(t + 5).await, 0);
+
+    // Stock changes: sent about 20 seconds later, on its own (8 counted − 2 = 6).
+    app.count_stock(&StockCountForm {
+        product_id: product,
+        warehouse_id: wh,
+        counted: "8".into(),
+        date: "02-12-2026".into(),
+        note: "".into(),
+    })
+    .unwrap();
+    assert_eq!(
+        app.auto_sync_tick(t + 10).await,
+        0,
+        "waits for more changes"
+    );
+    assert_eq!(app.auto_sync_tick(t + 31).await, 1, "then sends");
+    assert_eq!(app.auto_sync_tick(t + 36).await, 0, "nothing left to send");
+
+    // Paused: nothing runs, even when due.
+    app.pause_auto_sync(true, t + 40).unwrap();
+    assert_eq!(app.auto_sync_tick(t + 200).await, 0);
+    assert!(app.auto_sync_paused());
+    app.pause_auto_sync(false, t + 205).unwrap();
+
+    // Peak season: every minute (WooCommerce's floor); a new setting checks right away.
+    let st = app
+        .set_auto_sync(
+            AutoSettings {
+                every: Every::Auto,
+                peak: true,
+            },
+            t + 210,
+        )
+        .unwrap();
+    assert!(st.settings.peak);
+    assert_eq!(app.auto_sync_tick(t + 210).await, 1);
+    assert_eq!(
+        app.auto_sync_status(t + 210).unwrap().next_in_secs,
+        Some(60)
+    );
+
+    // The computer slept for an hour: everything checks as soon as it wakes.
+    assert_eq!(app.auto_sync_tick(t + 3_810).await, 1);
+
+    // Locked: nothing runs and the status can't be read; unlocking starts afresh.
+    app.lock().await;
+    assert_eq!(app.auto_sync_tick(t + 3_900).await, 0);
+    assert!(app.auto_sync_status(t + 3_900).is_err());
+    app.unlock(secret("password-1")).unwrap();
+    assert_eq!(app.auto_sync_tick(t + 3_905).await, 1);
+    let _ = site;
+}
+
+#[tokio::test]
+async fn automatic_sync_stops_when_the_shop_refuses_the_keys() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/wp-json/wc/v3/orders"))
+        .respond_with(ResponseTemplate::new(401))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (app, site, _, _) = woo_shop(&server).await;
+    let t = 2_000_000;
+    assert_eq!(app.auto_sync_tick(t).await, 1);
+    // Marked broken (the top bar asks for new keys) and left alone until fixed.
+    let p = app.get_profile(&site).unwrap();
+    assert_eq!(
+        p.status,
+        ecombites_oms_core::profiles::AccountStatus::Broken
+    );
+    assert_eq!(app.auto_sync_tick(t + 4_000).await, 0);
+    assert_eq!(app.auto_sync_status(t + 4_000).unwrap().accounts, 0);
+    let n = app.notices("0.0.0").unwrap();
+    assert!(
+        n.iter().any(|n| n.text.contains("keys stopped working")),
+        "{n:?}"
+    );
+}
+
 #[tokio::test]
 async fn update_check_counts_copy_and_shows_notice() {
     use wiremock::matchers::query_param;

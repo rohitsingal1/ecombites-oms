@@ -1,8 +1,10 @@
-//! Automatic sync for channels whose API we support: read new and changed orders into the
-//! common ledger, then send changed stock quantities. Runs only when the seller asks.
+//! Sync for channels whose API we support: read new and changed orders into the common
+//! ledger, then send changed stock quantities. Runs when the seller presses Sync now, and on
+//! its own while the app is unlocked (`autosync`).
 //! Secrets are read under the lock, the lock is released for the network calls, and the
 //! results are written back afterwards.
 
+use ecombites_oms_channels::WooError;
 use ecombites_oms_core::credentials::CredentialKind;
 use ecombites_oms_core::sync::{self, SyncState};
 use ecombites_oms_core::{ledger, orders, profiles, stock};
@@ -22,6 +24,45 @@ pub struct SyncReport {
     pub stock_failed: usize,
     /// Plain-language problems, one per line.
     pub problems: Vec<String>,
+    /// Orders that came in or changed since the last run (how busy the shop is).
+    #[serde(skip)]
+    pub fresh_orders: usize,
+    /// The channel refused the keys: the account is marked broken and automatic sync stops
+    /// for it until a connection test succeeds.
+    #[serde(skip)]
+    pub keys_refused: bool,
+}
+
+impl SyncReport {
+    /// Something went wrong (counts as a failed run for the automatic timing).
+    pub fn failed(&self) -> bool {
+        !self.problems.is_empty()
+    }
+}
+
+/// What one run does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Feeds {
+    /// Read new and changed orders (if the account brings in orders).
+    pub orders: bool,
+    /// Send changed stock (if the account sends stock).
+    pub stock: bool,
+    /// Only quantities that changed and didn't fail last time (the quick send after a stock
+    /// change; failed ones are retried by the next full run).
+    pub only_clean: bool,
+}
+
+impl Feeds {
+    pub const FULL: Feeds = Feeds {
+        orders: true,
+        stock: true,
+        only_clean: false,
+    };
+    pub const QUICK_STOCK: Feeds = Feeds {
+        orders: false,
+        stock: true,
+        only_clean: true,
+    };
 }
 
 impl App {
@@ -31,18 +72,31 @@ impl App {
 
     /// Read orders and send stock for one channel account.
     pub async fn sync_account(&self, profile_id: &str) -> Result<SyncReport, AppError> {
+        let _one = self.autosync.running.lock().await; // never two syncs at once
+        self.sync_feeds(profile_id, Feeds::FULL).await
+    }
+
+    pub(crate) async fn sync_feeds(
+        &self,
+        profile_id: &str,
+        feeds: Feeds,
+    ) -> Result<SyncReport, AppError> {
         let channel =
             self.with_session(|s| Ok(profiles::get(&s.ws.conn, profile_id)?.marketplace.channel))?;
         match channel.as_str() {
-            "woocommerce" => self.sync_woocommerce(profile_id).await,
+            "woocommerce" => self.sync_woocommerce(profile_id, feeds).await,
             _ => Err(AppError(
                 "Automatic sync for this channel is not available yet. Use its report files, and copy stock quantities from Channel stock.".into(),
             )),
         }
     }
 
-    async fn sync_woocommerce(&self, profile_id: &str) -> Result<SyncReport, AppError> {
-        let (site, key, secret, cursor, sync_orders) = self.with_session(|s| {
+    async fn sync_woocommerce(
+        &self,
+        profile_id: &str,
+        feeds: Feeds,
+    ) -> Result<SyncReport, AppError> {
+        let (site, key, secret, cursor, sync_orders, sync_stock) = self.with_session(|s| {
             let p = profiles::get(&s.ws.conn, profile_id)?;
             if p.status == profiles::AccountStatus::Paused {
                 return Err(AppError(
@@ -66,7 +120,8 @@ impl App {
                 get(CredentialKind::WooConsumerKey)?,
                 get(CredentialKind::WooConsumerSecret)?,
                 cursor,
-                p.sync_orders,
+                p.sync_orders && feeds.orders,
+                p.sync_inventory && feeds.stock,
             ))
         })?;
         let mut report = SyncReport::default();
@@ -85,13 +140,25 @@ impl App {
             None => {}
             Some(Err(e)) => {
                 let msg = e.to_string();
+                report.keys_refused = matches!(e, WooError::Denied);
                 let _ = self.with_session(|s| {
+                    if report.keys_refused {
+                        profiles::mark_broken(&s.ws.conn, profile_id, &msg)?;
+                    }
                     sync::record(&s.ws.conn, profile_id, "orders", None, false, &msg).map_err(db)
                 });
                 report.problems.push(format!("Orders: {msg}"));
             }
             Some(Ok(list)) => {
                 report.orders_read = list.len();
+                report.fresh_orders = list
+                    .iter()
+                    .filter(|o| {
+                        cursor
+                            .as_deref()
+                            .is_none_or(|c| o.date_modified_gmt.as_str() > c)
+                    })
+                    .count();
                 let newest = list
                     .iter()
                     .map(|o| o.date_modified_gmt.as_str())
@@ -141,10 +208,18 @@ impl App {
         }
 
         // ---- stock (after orders, so new orders already block their units)
+        if !sync_stock {
+            report.problems.dedup();
+            return Ok(report);
+        }
         let lines: Vec<_> = self.with_session(|s| {
             Ok(stock::push_plan(&s.ws.conn)?
                 .into_iter()
-                .filter(|l| l.profile_id == profile_id && l.changed)
+                .filter(|l| {
+                    l.profile_id == profile_id
+                        && l.changed
+                        && !(feeds.only_clean && l.push_error.is_some())
+                })
                 .collect())
         })?;
         let mut results = Vec::new();

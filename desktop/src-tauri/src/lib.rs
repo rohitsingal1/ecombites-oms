@@ -23,6 +23,8 @@ use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+/// Automatic sync loop, tray icon, hide on close, start with the computer.
+mod background;
 /// Shared so slow work (Argon2id password hardening, keychain probing) can run on a
 /// background thread instead of blocking the window.
 mod ops;
@@ -434,15 +436,28 @@ fn open_help(handle: tauri::AppHandle, topic: String) -> Result<(), AppError> {
 
 /// Lock (keys and tokens dropped from memory) and exit.
 #[tauri::command]
-async fn quit_app(handle: tauri::AppHandle, app: State<'_, Shared>) -> Result<(), AppError> {
-    web::stop_for_exit(&handle).await;
-    app.lock().await;
-    handle.exit(0);
+async fn quit_app(handle: tauri::AppHandle) -> Result<(), AppError> {
+    exit(&handle).await;
     Ok(())
+}
+
+/// Stop web access, lock, exit (Quit in the app or the tray).
+pub(crate) async fn exit(handle: &tauri::AppHandle) {
+    web::stop_for_exit(handle).await;
+    handle.state::<Shared>().lock().await;
+    handle.exit(0);
 }
 
 pub fn run() {
     tauri::Builder::default()
+        // First: a second start shows the running app instead of opening the data twice.
+        .plugin(tauri_plugin_single_instance::init(|h, _args, _cwd| {
+            background::show(h)
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -457,7 +472,9 @@ pub fn run() {
             tracing::info!("ecombites OMS {} starting", env!("CARGO_PKG_VERSION"));
             let shared: Shared = std::sync::Arc::new(App::new(&dir, SpApiClient::new()));
             app.manage::<Shared>(shared.clone());
-            web::resume(app.handle(), shared);
+            web::resume(app.handle(), shared.clone());
+            background::tray(app.handle());
+            background::start(app.handle(), shared);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -554,6 +571,12 @@ pub fn run() {
             ops::mark_return_lost,
             ops::reopen_return,
             ops::close_return,
+            background::hide_window,
+            background::autostart,
+            background::set_autostart,
+            background::auto_sync_status,
+            background::set_auto_sync,
+            background::pause_auto_sync,
             open_help,
             quit_app
         ])

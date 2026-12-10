@@ -98,6 +98,7 @@ pub struct App {
     stores: StoreFactory,
     keyring_probe: fn() -> bool,
     kdf: KdfParams,
+    autosync: autosync::AutoSync,
 }
 
 #[derive(Debug, Serialize)]
@@ -151,6 +152,7 @@ impl App {
             stores,
             keyring_probe,
             kdf,
+            autosync: Default::default(),
         }
     }
 
@@ -528,12 +530,14 @@ fn describe_report(profile: &Profile, r: ConnectionReport) -> TestOutcome {
     }
 }
 
+mod autosync;
 mod backup;
 mod catalog;
 mod ops;
 mod sync;
 mod twofa;
 mod update;
+pub use autosync::{unix_now, AutoSyncStatus};
 pub use backup::RestoreOutcome;
 pub use catalog::{CatalogData, RulesData};
 pub use ops::ScanResult;

@@ -486,6 +486,7 @@ static CHANNELS: &[ChannelSpec] = &[
                 body: &[
                     "Go to Channel accounts, add a WooCommerce account, enter your shop address (https://...), paste both values and press Ctrl+T to save and test.",
                     "The test reads one order to confirm the key works. Nothing is changed in your shop.",
+                    "After that the app syncs by itself while it's unlocked: new orders come in every few minutes (every minute in peak season) and changed stock goes to your shop within about half a minute. Set the timing in Settings → Automatic sync.",
                 ],
                 links: &[],
             },

@@ -76,6 +76,7 @@
   {#if busy}<p class="muted">Unlocking…</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <p class="muted">Forgot your password? <button type="button" class="link" onclick={onrestore}><kbd>Ctrl+R</kbd> Restore from a backup</button></p>
+  <p class="muted small">Orders and stock sync by themselves while the app is unlocked.</p>
   <p class="hint"><kbd>Enter</kbd> Unlock · <kbd>Ctrl+R</kbd> Restore from a backup · <kbd>Esc</kbd> Quit</p>
 {:else}
   <h2>Two-step login</h2>

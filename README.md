@@ -122,7 +122,7 @@ docs/            download page (GitHub Pages) and API notes
 
 ## Status
 
-Beta. Working: orders, picklists, packing, stock, returns, fee rules, claims, backups, WooCommerce
+Beta. Working: orders, picklists, packing, stock, returns, fee rules, claims, backups, automatic WooCommerce
 sync, connection tests for Amazon, Flipkart and Shopify. Next: Shopify sync, then Amazon and
 Flipkart sync, reconciliation and Tally export. File import for marketplace reports waits for
 real (anonymised) sample files from sellers; if you can share some, say so in the community.

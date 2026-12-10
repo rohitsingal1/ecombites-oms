@@ -1,7 +1,16 @@
 <script lang="ts">
-  // App settings: updates (daily check + update inside the app), two-step login, about.
+  // App settings: automatic sync, updates (daily check + update inside the app), two-step
+  // login, access from anywhere, about.
   import { onMount, tick } from "svelte";
   import {
+    autostart,
+    autoSyncStatus,
+    pauseAutoSync,
+    setAutoSync,
+    setAutostart,
+    syncLabel,
+    type AutoSyncStatus,
+    type SyncEvery,
     appVersion,
     beginTwoFactor,
     checkForUpdate,
@@ -55,6 +64,50 @@
   let waOn = $state(false);
   let waBusy = $state(false);
   let copied = $state(false);
+
+  // Automatic sync: how often, peak season, pause; start with the computer (desktop only).
+  let as = $state<AutoSyncStatus | null>(null);
+  let every = $state<SyncEvery>("auto");
+  let peak = $state(false);
+  let boot = $state<boolean | null>(null);
+  let bootOn = $state(false);
+  const EVERY: [SyncEvery, string][] = [
+    ["auto", "Auto: faster when orders come in (recommended)"],
+    ["min2", "Every 2 minutes"],
+    ["min5", "Every 5 minutes"],
+    ["min15", "Every 15 minutes"],
+    ["min30", "Every 30 minutes"],
+  ];
+  const loadAs = () => autoSyncStatus().then((x) => (as = x), () => {});
+  onMount(() => {
+    autoSyncStatus().then((x) => ((as = x), (every = x.settings.every), (peak = x.settings.peak)), (e) => (error = String(e)));
+    if (!inWeb) autostart().then((x) => ((boot = x), (bootOn = x)), () => {});
+    const t = setInterval(loadAs, 5000);
+    return () => clearInterval(t);
+  });
+  $effect(() => {
+    if (!as || (every === as.settings.every && peak === as.settings.peak)) return;
+    setAutoSync({ every, peak }).then(
+      (x) => ((as = x), (note = peak ? "Peak season: checking for orders every minute." : "Sync timing saved.")),
+      (e) => (error = String(e)),
+    );
+  });
+  $effect(() => {
+    if (boot === null || bootOn === boot) return;
+    setAutostart(bootOn).then(
+      (x) => ((boot = x), (bootOn = x), (note = x ? "ecombites OMS will start with the computer." : "ecombites OMS won't start with the computer.")),
+      (e) => ((error = String(e)), (bootOn = boot ?? false)),
+    );
+  });
+  async function togglePause() {
+    if (!as) return;
+    as = await pauseAutoSync(!as.paused).catch((e) => ((error = String(e)), as));
+  }
+  function nextText(s: AutoSyncStatus): string {
+    if (s.paused || s.next_in_secs === null) return "";
+    const t = s.next_in_secs;
+    return t < 60 ? "Next check in under a minute." : `Next check in ${Math.round(t / 60)} min.`;
+  }
 
   function loadWa() {
     webAccess().then((x) => ((wa = x), waBusy || (waOn = x.on)), () => {});
@@ -241,9 +294,32 @@
   </div>
 </div>
 
+<section class="card">
+  <h3>Automatic sync</h3>
+  {#if as && as.accounts === 0}
+    <p class="small muted">No channel account syncs by itself yet. WooCommerce accounts with “bring in orders” or “send stock” switched on sync automatically while the app is unlocked.</p>
+  {:else if as}
+    <p class="small" class:error={!!as.problem}>
+      {syncLabel(as)} · {as.accounts} account{as.accounts === 1 ? "" : "s"}. {nextText(as)}
+      {#if as.problem}<br />{as.problem}{/if}
+    </p>
+  {/if}
+  <label>
+    Check for new orders
+    <select bind:value={every} disabled={!as || peak}>
+      {#each EVERY as [v, l] (v)}<option value={v}>{l}</option>{/each}
+    </select>
+  </label>
+  <Toggle bind:checked={peak} disabled={!as} label="Peak season" hint="Check every minute all day (sales, festivals). Changed stock is always sent within about half a minute." />
+  {#if !inWeb && boot !== null}
+    <Toggle bind:checked={bootOn} label="Start with the computer" hint="The app opens locked; sync starts after you type your password. Closing the window keeps it syncing from the tray." />
+  {/if}
+  <button class="btn" onclick={togglePause} disabled={!as || as.accounts === 0}>{as?.paused ? "Resume sync" : "Pause sync"}</button>
+</section>
+
 {#if inWeb}
 <section class="card">
-  <p class="muted" style="margin:0">Updates, two-step login and access from anywhere are set on the main computer.</p>
+  <p class="muted" style="margin:0">Updates, two-step login, start-up and access from anywhere are set on the main computer.</p>
 </section>
 {:else}
 <section class="card">

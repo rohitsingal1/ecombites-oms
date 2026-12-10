@@ -643,7 +643,7 @@ pub fn picklist(conn: &Connection, id: &str) -> Result<Picklist> {
             on_shelf: good,
         });
     }
-    items.sort_by(|a, b| a.sku.to_lowercase().cmp(&b.sku.to_lowercase()));
+    items.sort_by_key(|a| a.sku.to_lowercase());
     Ok(Picklist {
         id: id.to_string(),
         name,

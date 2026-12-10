@@ -25,8 +25,9 @@ For the owner and anyone helping. The rules every change must follow are in [CLA
 4. Commit, tag and publish on GitHub (needs the `gh` CLI, logged in):
    ```bash
    git commit -am "Release <version>" && git tag v<version> && git push && git push --tags
-   scripts/github-release.sh <version> dist
+   scripts/github-release.sh <version> ~/projects/ecombites-site/site/downloads/oms/<version>
    ```
+   (The site folder has the installers under their download names; `dist/` names contain spaces.)
    The release notes come from this version's section in `CHANGELOG.md`; the files are the
    installers in `dist/` plus a `SHA256SUMS.txt`. The [download page](https://rohitsingal1.github.io/ecombites-oms/)
    (`docs/index.html`, GitHub Pages) lists releases automatically.

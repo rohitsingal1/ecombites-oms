@@ -43,6 +43,11 @@ Tauri 2 + Rust + Svelte 5. Part of the ecombites family of apps (identifier `com
     opens a Cloudflare quick tunnel (`https://….trycloudflare.com`, new address each start).
     Browser login = password + code every time; desktop-only actions are refused
     (`commands::DESKTOP_ONLY`). A test fails if a desktop command isn't answered for browsers.
+    **Automatic sync** (`core::autosync` timing, `crates/app/src/autosync.rs` loop, driven every
+    5 s by `desktop/src-tauri/src/background.rs`) calls only the channel APIs, with the seller's
+    keys, for accounts with "bring in orders"/"send stock" on, and only while unlocked (data is
+    encrypted; no auto-unlock). Never faster than `autosync::channel_floor_secs`: add each
+    channel's official rate limit there when its sync is built.
 13. **Cross-platform always.** No hard-coded paths or separators; app data via Tauri's path API.
 14. **No competitor data, anywhere in any repo.** No competitor names, screenshots, wording,
     layouts, notes, configs or data in code, comments, tests, fixtures, docs, commit messages,
@@ -126,9 +131,24 @@ release; sooner if OpenSSL announces a high-severity fix.
 | Amazon India | Seller's own private SP-API app | Connection test done; sync in milestone 5 |
 | Flipkart | Seller's own self-access application | Connection test done; never share self-access keys with third parties (Flipkart rule) |
 | Shopify | Seller's own Dev Dashboard app (client credentials) | Connection test done |
-| WooCommerce | Seller's own REST API key (Read/Write) over https | Connection test; **Sync now** reads orders since the last run and sends changed stock (`crates/channels/src/woo.rs`, `crates/app/src/sync.rs`) |
+| WooCommerce | Seller's own REST API key (Read/Write) over https | Connection test; automatic sync (and **Sync now**) reads orders since the last run and sends changed stock (`crates/channels/src/woo.rs`, `crates/app/src/sync.rs`) |
 | Meesho | No seller API | Files only |
 | Myntra, AJIO, JioMart | Not offered to individual sellers: API access is set up per partner app (aggregators/integrators) | Files only for now. Add API support only if the seller community helps us get access and docs; then add a self-setup guide like the others |
+
+## Automatic sync and running in the background
+
+- Timing is pure logic in `core::autosync::next_delay_secs` (Auto: 1 min if ≥3 fresh orders,
+  2 min if ≥1, 15 min if none for an hour, else 5; Peak = 1 min; failures back off 1/2/5/15/30;
+  never below the channel floor). Changed stock (`push_plan` lines changed and not failed) is
+  sent `STOCK_SETTLE_SECS` after it's noticed. One sync at a time (`AutoSync::running`).
+- Refused keys mark the account broken (`profiles::mark_broken`) and drop it from automatic
+  sync until a connection test succeeds.
+- Lock = full lock (keys dropped, sync stops). Closing the window hides to the tray
+  (`hide_window`, false if no tray → quit as before). Start with the computer =
+  `tauri-plugin-autostart`, off by default; a second start shows the running app
+  (`tauri-plugin-single-instance`). Pause is in memory only (until quit).
+- To add a channel to automatic sync: `autosync::supported`, its floor, and its arm in
+  `App::sync_feeds` (orders feed + stock feed, honouring `Feeds`).
 
 ## Data rules for operations
 
@@ -145,7 +165,7 @@ release; sooner if OpenSSL announces a high-severity fix.
   project**; never push the download site (`~/projects/ecombites-site`), private notes or anything
   else. Commit or push only when the owner asks.
 - Download page: `docs/index.html` on GitHub Pages (https://rohitsingal1.github.io/ecombites-oms/),
-  lists GitHub Releases automatically. Releases: `scripts/github-release.sh <version> dist`
+  lists GitHub Releases automatically. Releases: `scripts/github-release.sh <version> ~/projects/ecombites-site/site/downloads/oms/<version>`
   (see MAINTAINING.md). Versions 0.1.0–0.2.1 predate the repo (their installers were uploaded
   to releases tagged on the first commit).
 - No LICENSE file yet (owner's decision): all rights reserved until the owner picks one.
@@ -180,7 +200,10 @@ release; sooner if OpenSSL announces a high-severity fix.
    Docker on 127.0.0.1:8085, owner proxies apps.ecombites.com; never touch the owner's nginx).
    When an OMS build is ready, add it to `site/releases.json` and `site/downloads/`.
 5. ✔ GitHub: public repo, README (Docker + native build), download page, CHANGELOG, MAINTAINING.
-6. **macOS build (later, owner skipped it for now):** follow MAINTAINING.md → "macOS (later)":
+6. ✔ Automatic sync (0.3.0): background loop, adaptive timing, peak season, quick stock send,
+   tray, start with the computer. Next: Shopify sync, then Amazon/Flipkart (each adds its
+   official rate limit to `autosync::channel_floor_secs`).
+7. **macOS build (later, owner skipped it for now):** follow MAINTAINING.md → "macOS (later)":
    cloudflared for macOS in `scripts/package.sh`, GitHub Actions macOS job (template
    `scripts/ci/release.yml`, copy to `.github/workflows/`) signed via repo secrets the owner adds, `darwin-*` entries in
    `latest.json`, unsigned-app note on the download page.

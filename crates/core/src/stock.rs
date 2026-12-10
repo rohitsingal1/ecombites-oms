@@ -717,7 +717,7 @@ pub fn levels(conn: &Connection, warehouse_id: Option<&str>) -> Result<Vec<Stock
             sync_mode: b.rule.sync_mode,
         });
     }
-    out.sort_by(|a, b| a.sku.to_lowercase().cmp(&b.sku.to_lowercase()));
+    out.sort_by_key(|a| a.sku.to_lowercase());
     Ok(out)
 }
 

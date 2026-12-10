@@ -59,6 +59,8 @@ const plan = [
 
 let twoFa = { enabled: false, recovery_left: 0 };
 let web: Record<string, unknown> = { on: false, state: null, url: null, qr_svg: null, message: null, browsers: 0, available: true };
+let autoSync = { settings: { every: "auto", peak: false }, accounts: 1, paused: false, syncing: false, last_ok_ago_secs: 140, next_in_secs: 160, problem: null as string | null };
+let bootOn = false;
 const handlers: Record<string, (a: any) => unknown> = {
   app_info: () => ({ name: "ecombites OMS", version: "preview" }),
   status: () => ({ set_up: true, unlocked: !location.hash.startsWith("#locked"), needs_code: false, secret_store: "the system keychain" }),
@@ -144,6 +146,12 @@ const handlers: Record<string, (a: any) => unknown> = {
   open_help: () => null,
   sync_account: () => ({ orders_read: 3, orders_saved: 2, orders_skipped: 1, stock_sent: 2, stock_failed: 0, problems: [] }),
   sync_states: () => [],
+  auto_sync_status: () => autoSync,
+  set_auto_sync: (a: { settings: { every: string; peak: boolean } }) => ((autoSync = { ...autoSync, settings: a.settings, next_in_secs: a.settings.peak ? 60 : 120 }), autoSync),
+  pause_auto_sync: (a: { paused: boolean }) => ((autoSync = { ...autoSync, paused: a.paused }), autoSync),
+  hide_window: () => false,
+  autostart: () => bootOn,
+  set_autostart: (a: { on: boolean }) => (bootOn = a.on),
   returns: ({ filter }) => returnsRows.filter((r) => !filter.status || r.status === filter.status),
   picklists: () => [{ id: "pl1", name: "Picklist 3 · " + today, warehouse_id: "w1", warehouse_name: "Main godown", status: "open", created_at: new Date().toISOString(), orders: ["171-5552391-7750", "OD10688642"], orders_left: 2, items: [{ product_id: "pr0", sku: "KURTA-BLU-M", title: "Cotton kurta, blue, M", qty: 2, on_shelf: 24 }, { product_id: "pr2", sku: "DUPATTA-RED", title: "Printed dupatta, red", qty: 1, on_shelf: 0 }] }],
   purchases: () => [{ id: "pu1", vendor: "Jaipur Prints", bill_no: "JP/2291", bill_date: day(-6), warehouse_name: "Main godown", items: 2, units: 60, total_paise: 1890000 }],

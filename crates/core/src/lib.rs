@@ -17,6 +17,7 @@
 //! - [`twofa`]: optional two-step login (authenticator app codes, recovery codes).
 //! - [`logging`]: log setup that scrubs secrets from every line written.
 
+pub mod autosync;
 pub mod backup;
 pub mod catalog;
 pub mod channels;

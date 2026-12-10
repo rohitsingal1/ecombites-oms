@@ -7,8 +7,21 @@ All versions are **beta**. Dates are release dates (India). Downloads for every 
 Versions up to 0.2.1 were built before the code was published on GitHub; their release pages
 carry the original installers, but the attached source is the first published code.
 
-## 0.2.2 (not released yet)
+## 0.3.0 (2026-12-10)
 
+- **Automatic sync.** While the app is unlocked, WooCommerce accounts bring in orders and send
+  stock by themselves: every 5 minutes, every 1–2 minutes when orders are coming in, every 15
+  minutes when it's quiet. Or choose a fixed time in Settings → Automatic sync.
+- **Peak season** switch: check for orders every minute all day.
+- Changed stock goes to your channels within about half a minute, without waiting.
+- Problems wait longer before trying again (up to 30 minutes); if your shop refuses the keys,
+  sync stops for that account and asks you to fix them.
+- Closing the window keeps the app syncing in the background (tray icon near the clock:
+  Open, Sync now, Pause sync, Quit). Starting the app again opens the running one.
+- **Start with the computer** (off by default). The app opens locked; sync starts after you
+  type your password.
+- "Send stock" switched off on an account is now respected by Sync now as well.
+- Sync status in the sidebar ("Synced 2 min ago").
 - Login screen and Settings → About link to the seller community on WhatsApp.
 - "Beta" shown on the login screen, in the sidebar and in Settings.
 - Flipkart: if the connection test is refused, the message explains that a self-access

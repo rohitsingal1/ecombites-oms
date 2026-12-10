@@ -487,6 +487,40 @@ export const SYNC_CHANNELS = ["woocommerce"];
 export const syncAccount = (profileId: string): Promise<SyncReport> => invoke("sync_account", { profileId });
 export const syncStates = (): Promise<SyncState[]> => invoke("sync_states");
 
+// Automatic sync (runs in the backend while the app is unlocked).
+export type SyncEvery = "auto" | "min2" | "min5" | "min15" | "min30";
+export interface AutoSettings { every: SyncEvery; peak: boolean }
+export interface AutoSyncStatus {
+  settings: AutoSettings;
+  /** Channel accounts synced automatically. */
+  accounts: number;
+  paused: boolean;
+  syncing: boolean;
+  last_ok_ago_secs: number | null;
+  next_in_secs: number | null;
+  problem: string | null;
+}
+export const autoSyncStatus = (): Promise<AutoSyncStatus> => invoke("auto_sync_status");
+export const setAutoSync = (settings: AutoSettings): Promise<AutoSyncStatus> => invoke("set_auto_sync", { settings });
+export const pauseAutoSync = (paused: boolean): Promise<AutoSyncStatus> => invoke("pause_auto_sync", { paused });
+/** Close button: hide to the tray. False if this desktop has no tray. */
+export const hideWindow = (): Promise<boolean> => (inTauri ? invoke("hide_window") : Promise.resolve(false));
+export const autostart = (): Promise<boolean> => invoke("autostart");
+export const setAutostart = (on: boolean): Promise<boolean> => invoke("set_autostart", { on });
+
+/** "Synced 2 min ago", "Syncing…", "Paused", "Sync problem", or "" when nothing syncs. */
+export function syncLabel(s: AutoSyncStatus | null): string {
+  if (!s || s.accounts === 0) return "";
+  if (s.paused) return "Sync paused";
+  if (s.syncing) return "Syncing…";
+  if (s.problem) return "Sync problem";
+  const t = s.last_ok_ago_secs;
+  if (t === null) return "Waiting to sync";
+  if (t < 90) return "Synced just now";
+  if (t < 3600) return `Synced ${Math.floor(t / 60)} min ago`;
+  return `Synced ${Math.floor(t / 3600)} h ago`;
+}
+
 // ---------------------------------------------------------------- notices and updates
 
 export interface Notice {

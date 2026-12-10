@@ -147,7 +147,7 @@
 <div class="page-head">
   <div>
     <h2>Channel stock</h2>
-    <p>What each listing should show, so you never oversell.</p>
+    <p>What each listing should show, so you never oversell. Synced channels update by themselves.</p>
   </div>
   <button class="btn primary" onclick={syncNow} disabled={syncing}>{syncing ? "Syncing…" : "Sync now"} <kbd>S</kbd></button>
 </div>

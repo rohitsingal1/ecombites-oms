@@ -28,7 +28,7 @@
   import ChannelStock from "./stock/ChannelStock.svelte";
   import Settings from "./Settings.svelte";
   import NoticeBar from "../lib/NoticeBar.svelte";
-  import { checkForUpdate, inWeb, openHelp } from "../lib/ipc";
+  import { autoSyncStatus, checkForUpdate, inWeb, openHelp, syncLabel, type AutoSyncStatus } from "../lib/ipc";
 
   let { status, onlock, onstatus }: { status: Status; onlock: () => void; onstatus: (s: Status) => void } = $props();
 
@@ -164,6 +164,27 @@
     checkForUpdate(false).then(() => noticeGen++, () => {});
   });
 
+  // Automatic sync runs in the backend; show how it's doing, and refresh the notices
+  // whenever a run finishes (new problems, or problems fixed).
+  let sync = $state<AutoSyncStatus | null>(null);
+  const syncText = $derived(syncLabel(sync));
+  onMount(() => {
+    let last = "";
+    const poll = () =>
+      autoSyncStatus().then(
+        (s) => {
+          sync = s;
+          const key = `${s.last_ok_ago_secs !== null && s.last_ok_ago_secs < 10}|${s.problem}`;
+          if (key !== last) (last = key), noticeGen++;
+        },
+        () => {},
+      );
+    void poll();
+    const t = setInterval(poll, 10_000);
+    return () => clearInterval(t);
+  });
+  const openSyncSettings = () => ((menuOpen = false), (view = { kind: "settings" }), gen++);
+
   onMount(() =>
     setFallback((e) => {
       if (e.key === "F2") return (finding = true), true;
@@ -186,6 +207,11 @@
   </header>
   <nav class="side no-print" aria-label="Main">
     <div class="brand"><span class="logo">e</span><span><b>ecombites</b> OMS</span><span class="beta" title="Beta: still being tested. Keep a backup and report problems in the WhatsApp community.">beta</span></div>
+    {#if syncText}
+      <button class="syncst" class:bad={!!sync?.problem} class:off={!!sync?.paused} onclick={openSyncSettings} title={sync?.problem ?? "Automatic sync: open Settings"}>
+        <span class="dot"></span>{syncText}
+      </button>
+    {/if}
     <button class="find" onclick={() => ((menuOpen = false), (finding = true))}>
       <Icon name="search" size={16} /> Find order… <kbd>F2</kbd>
     </button>
@@ -228,6 +254,7 @@
         </div>
       {/each}
       <p class="sheet-foot">
+        {#if syncText}<button class="credit" onclick={openSyncSettings}>{syncText}</button> ·{/if}
         {inWeb ? "🔒 Connected to your main computer" : "🔒 Data stays on this computer"} ·
         <button class="credit" onclick={() => openHelp("ecombites.site")}>apps.ecombites.com</button>
       </p>
@@ -339,6 +366,11 @@
   }
   .brand { display: flex; align-items: center; gap: 0.45rem; padding: 0 0.5rem 0.7rem; font-size: 1.05rem; color: #fff; white-space: nowrap; }
   .brand b { color: #93c5fd; font-weight: 700; }
+  .syncst { display: flex; align-items: center; gap: 0.45rem; width: auto; margin: -0.3rem 0.5rem 0.6rem; padding: 0; background: none; border: 0; color: #94a3b8; font-size: 0.78rem; cursor: pointer; text-align: left; }
+  .syncst:hover { color: #e2e8f0; }
+  .syncst .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #22c55e; flex: none; }
+  .syncst.bad .dot { background: #ef4444; }
+  .syncst.off .dot { background: #94a3b8; }
   .beta { font-size: 0.58rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.08rem 0.3rem; border-radius: 5px; background: #f59e0b; color: #1f2937; }
   .logo {
     width: 1.8rem; height: 1.8rem; border-radius: 8px; background: linear-gradient(135deg, #3b82f6, #14b8a6);
